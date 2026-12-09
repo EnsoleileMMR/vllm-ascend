@@ -42,7 +42,7 @@ def _ascend_update_hisparse_residency(residency, updates, request_ids, request_s
     batch_rows = {req_id: row for row, req_id in enumerate(request_ids)}
     num_groups = residency.shape[0]
     rows, pages = [], []
-    block_ids = [[] for _ in range(num_groups)]
+    block_ids: list[list[int]] = [[] for _ in range(num_groups)]
     for req_id, update in updates.items():
         rows.append(batch_rows[req_id])
         pages.extend(update.pages)
