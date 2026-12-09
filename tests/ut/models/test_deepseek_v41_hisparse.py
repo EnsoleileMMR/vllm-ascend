@@ -19,6 +19,7 @@ from vllm_ascend.core.kv_cache_interface import (
 )
 from vllm_ascend.hisparse.backend import AscendHiSparseBackend
 from vllm_ascend.hisparse.worker import (
+    _invalidate_written_storage_rows,
     AscendHiSparseConnectorWorker,
     _ascend_storage_block_size,
     compressed_row_mirror_spans,
@@ -304,6 +305,22 @@ def test_backend_prepare_kv_cache_views_invokes_registered_hook_once():
         backend.prepare_kv_cache_views(kv_cache_config, kv_caches, {"l0": plain})
     generic_prepare.assert_called_once()
     assert hook.call_count == 1
+
+
+def test_written_hot_invalidation_uses_source_storage_rows():
+    c1, c2 = object(), object()
+    invalidate = MagicMock()
+    slots = torch.tensor([384, 385, -1, 511, 512])
+    requests = torch.tensor([0, 0, 1, 1, 2])
+
+    _invalidate_written_storage_rows(invalidate, {id(c2): 2}, [c1, c2], slots, requests)
+
+    c1_call, c2_call = invalidate.call_args_list
+    assert c1_call.args[0] == [c1]
+    assert c1_call.args[1] is slots
+    assert c2_call.args[0] == [c2]
+    assert c2_call.args[1].tolist() == [-1, 192, -1, 255, -1]
+    assert c1_call.args[2] is c2_call.args[2] is requests
 
 
 def test_compressed_row_mirror_spans_c2():
